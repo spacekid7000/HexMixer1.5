@@ -1,0 +1,1020 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>DATABEND - Obscure Edition (Normalized)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#121212;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+:root{--accent:#0d7377;--muted:#242424}
+.app{height:100%;display:grid;grid-template-rows:auto 1fr 40px;gap:0}
+
+/* Header */
+.header{background:#1a1a1a;border-bottom:1px solid #333;padding:12px 24px;display:flex;align-items:center;justify-content:space-between}
+.logo{font-size:18px;font-weight:600;letter-spacing:1px}
+.header-center{display:flex;gap:10px;align-items:center}
+.header-center .btn{padding:8px 14px;font-size:12px;font-weight:600;border-radius:4px;cursor:pointer;text-transform:uppercase;letter-spacing:0.5px;background:var(--accent);border:none;color:#fff}
+.header-center .btn.secondary{background:#424242;color:#e0e0e0}
+.header-center .btn.secondary:hover{background:#505050}
+.header-center .btn:hover{background:#14a085}
+.header-right{display:flex;gap:16px;align-items:center;font-size:12px;color:#888}
+
+/* Main layout */
+.main{display:grid;grid-template-columns:1fr 360px;overflow:hidden}
+.canvas-area{background:#0a0a0a;position:relative;overflow:hidden;border-right:1px solid #333}
+#canvas,#overlay{width:100%;height:100%;display:block;touch-action:none;position:absolute;top:0;left:0}
+
+/* Panel */
+.panel{background:#1a1a1a;border-left:1px solid #333;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden}
+.panel-header{padding:16px;border-bottom:1px solid #333;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;color:#999}
+.panel-content{overflow-y:auto;padding:16px}
+.panel-content::-webkit-scrollbar{width:6px}
+.panel-content::-webkit-scrollbar-thumb{background:#333;border-radius:3px}
+.section{margin-bottom:20px}
+.section-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:#999;margin-bottom:10px}
+.btn{padding:10px 14px;background:var(--accent);border:none;color:#fff;font-size:12px;font-weight:600;border-radius:4px;cursor:pointer;transition:all .2s;text-transform:uppercase;letter-spacing:.5px}
+.btn:hover{background:#14a085}
+.btn-secondary{background:#424242}
+.btn-secondary:hover{background:#505050}
+.btn-danger{background:#d32f2f}
+.btn-danger:hover{background:#f32c1e}
+.btn-group{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.control-label{font-size:11px;color:#999;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px;display:block}
+input[type=range]{width:100%;height:4px;background:#2a2a2a;border:none;border-radius:2px;-webkit-appearance:none;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;background:var(--accent);border-radius:50%;cursor:pointer}
+input[type=number],select,input[type=text]{width:100%;padding:8px;background:#242424;border:1px solid #333;color:#e0e0e0;font-size:12px;border-radius:4px}
+.display{background:var(--muted);border:1px solid #333;padding:8px;border-radius:4px;font-size:11px;color:#aaa;font-family:monospace}
+.note{font-size:11px;color:#888;margin-top:8px}
+
+/* Progress bar */
+#glitchProgressWrap{position:absolute;left:0;right:0;bottom:12px;height:60px;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:40}
+#glitchProgress{pointer-events:auto;width:94%;max-width:1000px;height:46px;background:rgba(13,115,119,0.08);border:2px solid rgba(13,115,119,0.35);border-radius:8px;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;overflow:hidden;opacity:0;transform:translateY(16px) scale(0.96);transition:opacity .22s ease,transform .28s cubic-bezier(.2,.9,.3,1);color:#cfeeea;position:relative;font-family:"Courier New",monospace}
+#glitchProgress.show{opacity:1;transform:translateY(0) scale(1)}
+.progress-bar-fill{position:absolute;left:0;top:0;height:100%;background:linear-gradient(90deg,rgba(13,115,119,0.9),rgba(13,115,119,0.6));width:0%;transition:width .15s ease-out}
+.progress-bar-text{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-weight:700;color:#e6f9f7;text-shadow:0 0 4px rgba(13,115,119,0.8)}
+.footer{background:#1a1a1a;border-top:1px solid #333;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:11px;color:#666}
+
+/* Modal Styles */
+#modalOverlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:100;display:none;align-items:center;justify-content:center;opacity:0;transition:opacity .2s ease}
+#modalOverlay.show{display:flex;opacity:1}
+#modalDialog{background:#1e1e1e;border:1px solid #333;border-radius:8px;width:90%;max-width:400px;box-shadow:0 8px 30px rgba(0,0,0,0.5);display:flex;flex-direction:column;transform:scale(0.95);transition:transform .2s ease}
+#modalOverlay.show #modalDialog{transform:scale(1)}
+#modalHeader{padding:14px 20px;border-bottom:1px solid #333}
+#modalTitle{font-size:14px;font-weight:600;letter-spacing:0.5px;text-transform:uppercase}
+#modalContent{padding:20px;display:flex;flex-direction:column;gap:16px}
+#modalFooter{padding:14px 20px;border-top:1px solid #333;display:flex;gap:8px;justify-content:flex-end}
+.modal-control{display:flex;flex-direction:column;gap:8px}
+.modal-control .control-label{display:flex;justify-content:space-between}
+.modal-control .control-label .value-display{color:#e0e0e0;font-weight:600}
+
+/* ======= NEW: Responsive Mobile Styles ======= */
+@media (max-width: 768px) {
+  .app {
+    grid-template-rows: auto 1fr 40px; /* Allow header to grow */
+  }
+  /* Change main layout to a single column */
+  .main {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(200px, 1fr) auto; /* Canvas on top, panel on bottom */
+    overflow-y: auto;
+  }
+
+  /* Adjust panel for vertical layout */
+  .panel {
+    border-left: none; /* Remove side border */
+    border-top: 1px solid #333; /* Add top border */
+    grid-template-rows: auto 1fr; /* Let content scroll */
+    min-height: 450px; /* Ensure panel has some height */
+  }
+  
+  .canvas-area {
+    border-right: none; /* Remove side border */
+    min-height: 200px; /* Ensure canvas has some height */
+  }
+
+  /* Make header elements wrap and center */
+  .header {
+    flex-wrap: wrap;
+    padding: 12px;
+    height: auto;
+    gap: 12px;
+    justify-content: center;
+  }
+  .header-center {
+    order: 2; /* Move buttons to the next line */
+    width: 100%;
+    justify-content: center;
+  }
+  .logo { order: 1; flex-basis: 50%; }
+  .header-right { order: 3; flex-basis: 50%; text-align: right; }
+  
+  /* Make modal fit smaller screens better */
+  #modalDialog {
+    width: 95%;
+  }
+
+  .footer {
+    padding: 0 12px;
+  }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="logo">DATABEND</div>
+    <div class="header-center">
+      <button class="btn" id="playBtn">Play</button>
+      <button class="btn secondary" id="stopBtn">Stop</button>
+      <button class="btn secondary" id="exportBtn">Export</button>
+    </div>
+    <div class="header-right"><span id="status">Ready</span></div>
+  </div>
+
+  <div class="main">
+    <div class="canvas-area">
+      <canvas id="canvas"></canvas>
+      <canvas id="overlay"></canvas>
+      <div id="glitchProgressWrap"><div id="glitchProgress"><div class="progress-bar-fill" id="progressBarFill"></div><div class="progress-bar-text" id="progressBarText">0%</div></div></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">Controls</div>
+      <div class="panel-content">
+
+        <!-- File -->
+        <div class="section">
+          <div class="section-title">File</div>
+          <button class="btn" id="loadBtn" style="width:100%">Load Audio</button>
+          <div class="display" id="fileInfo" style="margin-top:8px">No file loaded</div>
+        </div>
+
+        <!-- Databend -->
+        <div class="section">
+          <div class="section-title">Databend</div>
+          <label class="control-label">Global Intensity (for old ops)</label>
+          <input type="range" id="intensity" min="0" max="100" value="50">
+          <div style="margin-top:8px" class="btn-group">
+            <button class="btn" id="bitcrushBtn">BitCrush</button>
+            <button class="btn" id="foldBtn">Fold</button>
+          </div>
+          <div style="margin-top:8px" class="btn-group">
+            <button class="btn" id="shiftBtn">Shift</button>
+            <button class="btn" id="invertBtn">Invert</button>
+          </div>
+          <div style="margin-top:8px" class="btn-group">
+            <button class="btn" id="randomBtn">Random</button>
+            <button class="btn btn-danger" id="corruptBtn">Corrupt</button>
+          </div>
+        </div>
+
+        <!-- Glitch -->
+        <div class="section">
+          <div class="section-title">Glitch</div>
+          <label class="control-label">Chunk Size</label>
+          <input type="number" id="chunkSize" value="512" min="4" step="4">
+          <div style="margin-top:8px" class="btn-group">
+            <button class="btn" id="granularBtn">Granular</button>
+            <button class="btn" id="stutterBtn">Stutter</button>
+          </div>
+          <div style="margin-top:8px" class="btn-group">
+            <button class="btn" id="reverseBtn">Reverse</button>
+            <button class="btn" id="scrambleBtn">Scramble</button>
+          </div>
+        </div>
+
+        <!-- Obscure -->
+        <div class="section">
+          <div class="section-title">Obscure</div>
+          <div class="btn-group">
+            <button class="btn" id="ringBtn">Ring Mod</button>
+            <button class="btn" id="warpBtn">Bit Warp</button>
+          </div>
+          <div style="margin-top:8px" class="btn-group">
+            <button class="btn" id="chebyBtn">Chebyshev</button>
+            <button class="btn" id="combBtn">Feedback</button>
+          </div>
+          <button class="btn" id="smearBtn" style="margin-top:8px;width:100%">Spectral Smear</button>
+          <div class="note">These act like Databend: destructive, work on selection or whole buffer, push to history, stop playback during processing.</div>
+        </div>
+
+        <!-- History -->
+        <div class="section">
+          <div class="section-title">History</div>
+          <div class="btn-group">
+            <button class="btn secondary" id="undoBtn">Undo</button>
+            <button class="btn secondary" id="redoBtn">Redo</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <div class="footer"><div id="duration">0.00s</div><div>DATABEND - Obscure Audio Bender</div></div>
+</div>
+
+<!-- Modal Structure -->
+<div id="modalOverlay">
+  <div id="modalDialog">
+    <div id="modalHeader">
+      <div id="modalTitle">Process</div>
+    </div>
+    <div id="modalContent"></div>
+    <div id="modalFooter">
+      <button class="btn secondary" id="modalCancel">Cancel</button>
+      <button class="btn secondary" id="modalRandom">Random</button>
+      <button class="btn" id="modalCommit">Commit</button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+/* ======= DOM refs ======= */
+const canvas = document.getElementById('canvas'), ctx = canvas.getContext('2d');
+const overlay = document.getElementById('overlay'), octx = overlay.getContext('2d');
+const loadBtn = document.getElementById('loadBtn');
+const playBtn = document.getElementById('playBtn');
+const stopBtn = document.getElementById('stopBtn');
+const exportBtn = document.getElementById('exportBtn');
+const undoBtn = document.getElementById('undoBtn');
+const redoBtn = document.getElementById('redoBtn');
+const bitcrushBtn = document.getElementById('bitcrushBtn');
+const foldBtn = document.getElementById('foldBtn');
+const shiftBtn = document.getElementById('shiftBtn');
+const invertBtn = document.getElementById('invertBtn');
+const randomBtn = document.getElementById('randomBtn');
+const corruptBtn = document.getElementById('corruptBtn');
+const granularBtn = document.getElementById('granularBtn');
+const stutterBtn = document.getElementById('stutterBtn');
+const reverseBtn = document.getElementById('reverseBtn');
+const scrambleBtn = document.getElementById('scrambleBtn');
+const ringBtn = document.getElementById('ringBtn');
+const warpBtn = document.getElementById('warpBtn');
+const smearBtn = document.getElementById('smearBtn');
+const chebyBtn = document.getElementById('chebyBtn');
+const combBtn = document.getElementById('combBtn');
+const intensityEl = document.getElementById('intensity');
+const chunkSizeEl = document.getElementById('chunkSize');
+const statusEl = document.getElementById('status');
+const fileInfoEl = document.getElementById('fileInfo');
+const durationEl = document.getElementById('duration');
+const glitchBox = document.getElementById('glitchProgress');
+const progressBarFill = document.getElementById('progressBarFill');
+const progressBarText = document.getElementById('progressBarText');
+const modalOverlay = document.getElementById('modalOverlay');
+const modalDialog = document.getElementById('modalDialog');
+const modalTitle = document.getElementById('modalTitle');
+const modalContent = document.getElementById('modalContent');
+const modalCommit = document.getElementById('modalCommit');
+const modalRandom = document.getElementById('modalRandom');
+const modalCancel = document.getElementById('modalCancel');
+
+/* ======= Audio / State ======= */
+let audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+let original = null;
+let current = null;
+let history = [];
+let historyIndex = -1;
+let playing = false;
+let playSource = null;
+let playStartTime = 0;
+let playOffset = 0;
+let playLoopActive = false;
+let loopStart = 0;
+let loopEnd = 0;
+const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#0d7377';
+
+/* ======= NEW: IndexedDB Logic for Local Storage ======= */
+const DB_NAME = 'databendDB';
+const STORE_NAME = 'audioStore';
+let db;
+
+async function openDB() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onerror = () => reject("Error opening DB");
+    request.onsuccess = (event) => {
+      db = event.target.result;
+      resolve(db);
+    };
+    request.onupgradeneeded = (event) => {
+      const db = event.target.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+  });
+}
+
+async function saveAudioToDB(float32Array) {
+  if (!db) await openDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction([STORE_NAME], 'readwrite');
+    const store = transaction.objectStore(STORE_NAME);
+    const request = store.put(float32Array, 'lastAudioBuffer');
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject("Failed to save audio");
+  });
+}
+
+async function loadAudioFromDB() {
+  if (!db) await openDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction([STORE_NAME], 'readonly');
+    const store = transaction.objectStore(STORE_NAME);
+    const request = store.get('lastAudioBuffer');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject("Failed to load audio");
+  });
+}
+
+/* ======= MODIFIED: Init Function ======= */
+async function init(){
+  resizeCanvases();
+  window.addEventListener('resize', resizeCanvases);
+  requestAnimationFrame(drawLoop);
+  setupOverlayInteraction();
+  setupModal();
+
+  // NEW: Try to load audio from IndexedDB on startup
+  try {
+    setStatus('Checking for saved audio...');
+    const savedAudio = await loadAudioFromDB();
+    if (savedAudio && savedAudio.length > 0) {
+      original = savedAudio.slice();
+      current = savedAudio;
+      history = [savedAudio.slice()];
+      historyIndex = 0;
+      updateUI();
+      setStatus('Restored previous audio', 1200);
+    } else {
+      setStatus('Ready');
+    }
+  } catch (err) {
+    console.error("Could not load audio from DB:", err);
+    setStatus('Ready');
+  }
+}
+init();
+
+/* ======= Canvas sizing ======= */
+function resizeCanvases(){
+  ctx.setTransform(1,0,0,1,0,0);
+  canvas.width = canvas.offsetWidth * devicePixelRatio;
+  canvas.height = canvas.offsetHeight * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  octx.setTransform(1,0,0,1,0,0);
+  overlay.width = overlay.offsetWidth * devicePixelRatio;
+  overlay.height = overlay.offsetHeight * devicePixelRatio;
+  octx.scale(devicePixelRatio, devicePixelRatio);
+}
+
+/* ======= Helpers ======= */
+function setStatus(text, ms=1200){
+  statusEl.textContent = text;
+  if(ms>0){ clearTimeout(setStatus._t); setStatus._t = setTimeout(()=>{ if(statusEl.textContent===text) statusEl.textContent='Ready'; }, ms); }
+}
+
+/* ======= MODIFIED: File loading ======= */
+loadBtn.onclick = () => {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'audio/*';
+  inp.onchange = async (e) => {
+    const file = e.target.files[0];
+    if(!file) return;
+    setStatus('Loading...');
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      try {
+        const ab = ev.target.result;
+        if(audioCtx.state==='suspended') await audioCtx.resume();
+        const decoded = await new Promise((res,rej)=>audioCtx.decodeAudioData(ab.slice(0),res,rej));
+        const ch = decoded.numberOfChannels;
+        const len = decoded.length;
+        const samp = new Float32Array(len);
+        if(ch===1) samp.set(decoded.getChannelData(0));
+        else {
+          const L = decoded.getChannelData(0), R = decoded.getChannelData(1);
+          for(let i=0;i<len;i++) samp[i]=(L[i]+R[i])*0.5;
+        }
+        original = samp;
+        current = samp.slice();
+        history = [];
+        historyIndex = -1;
+        updateUI();
+        saveState(); // This will now also save to IndexedDB
+        setStatus('Loaded & Saved Locally', 1200);
+      } catch(err){
+        console.error(err); setStatus('Error decoding',2000);
+      }
+    };
+    reader.onerror = (err) => { console.error(err); setStatus('Read error',2000); };
+    reader.readAsArrayBuffer(file);
+  };
+  inp.click();
+};
+
+/* ======= Conversions ======= */
+function f32ToInt16Buffer(float32){
+  const buf = new ArrayBuffer(float32.length*2);
+  const dv = new DataView(buf);
+  let o=0;
+  for(let i=0;i<float32.length;i++){
+    let v=Math.max(-1,Math.min(1,float32[i]));
+    dv.setInt16(o, v<0? v*0x8000 : v*0x7FFF, true);
+    o+=2;
+  }
+  return buf;
+}
+function int16BufferToF32(buf){
+  const dv=new DataView(buf);
+  const len=dv.byteLength/2;
+  const out=new Float32Array(len);
+  let o=0;
+  for(let i=0;i<len;i++){ out[i]=dv.getInt16(o,true)/0x7FFF; o+=2; }
+  return out;
+}
+
+/* ======= MODIFIED: History ======= */
+async function saveState(){
+  if(!current) return;
+  history = history.slice(0,historyIndex+1);
+  history.push(current.slice());
+  historyIndex++;
+  if(history.length>40){ history.shift(); historyIndex--; }
+  try {
+    await saveAudioToDB(current);
+    setStatus('Saved', 700);
+  } catch(err) {
+    console.error(err);
+    setStatus('Save failed', 1000);
+  }
+}
+undoBtn.onclick = ()=>{ if(historyIndex>0){ historyIndex--; current=history[historyIndex].slice(); updateUI(); setStatus('Undo'); saveAudioToDB(current); } else setStatus('Nothing to undo',600); };
+redoBtn.onclick = ()=>{ if(historyIndex<history.length-1){ historyIndex++; current=history[historyIndex].slice(); updateUI(); setStatus('Redo'); saveAudioToDB(current); } else setStatus('Nothing to redo',600); };
+
+
+/* ======= Progress UI ======= */
+let progressState = { fraction:0, label:'' };
+function renderProgress(){ const percent = Math.round((progressState.fraction||0)*100); progressBarFill.style.width = percent + '%'; progressBarText.textContent = percent + '%'; }
+function glitchProgressStart(label='Processing…', duration=900){
+  progressState.label = label; progressState.fraction = 0;
+  glitchBox.classList.add('show');
+  renderProgress();
+  const start = performance.now();
+  function tick(now){
+    const t = now - start;
+    const frac = Math.min(1, t / duration);
+    progressState.fraction = frac;
+    renderProgress();
+    if(frac < 1) requestAnimationFrame(tick);
+    else setTimeout(()=>{ glitchBox.classList.remove('show'); }, 120);
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ======= Playback helpers ======= */
+function stopPlaybackSilent(){
+  if(playSource){ try{ playSource.stop(); } catch(e){} try{ playSource.disconnect(); } catch(e){} playSource=null; }
+  playing=false;
+  playBtn.textContent = 'Play';
+}
+
+/* ======= Core applybend with peak normalization ======= */
+function applybend(fn, opts) {
+  if (!current) { setStatus('Load a file first', 800); return; }
+
+  if (playing) stopPlaybackSilent();
+  
+  const sr = audioCtx.sampleRate;
+  const hasLoop = loopEnd > loopStart && (loopEnd - loopStart) > 0.02;
+  const startSample = hasLoop ? Math.floor(loopStart * sr) : 0;
+  const endSample = hasLoop ? Math.floor(loopEnd * sr) : current.length;
+
+  glitchProgressStart((opts.label || 'Processing...'), opts.duration || 900);
+
+  setTimeout(async () => {
+    try {
+      await saveState(); // Save state before processing
+      const region = current.slice(startSample, endSample);
+      
+      let oldPeak = 1e-9;
+      for (let i = 0; i < region.length; i++) { const a = Math.abs(region[i]); if (a > oldPeak) oldPeak = a; }
+      oldPeak = Math.max(oldPeak, 1e-6);
+      
+      const out = fn(region, { ...opts, startSample, endSample, sr });
+      let processed = out;
+
+      let newPeak = 1e-9;
+      for (let i = 0; i < processed.length; i++) { const a = Math.abs(processed[i]); if (a > newPeak) newPeak = a; }
+      newPeak = Math.max(newPeak, 1e-6);
+      
+      const scale = oldPeak / newPeak;
+
+      if (isFinite(scale) && Math.abs(scale - 1) > 0.001 && scale > 0) {
+        for (let i = 0; i < processed.length; i++) processed[i] *= scale;
+      }
+
+      for (let i = 0; i < processed.length; i++) {
+        processed[i] = Math.max(-1.0, Math.min(1.0, processed[i]));
+      }
+
+      current.set(processed, startSample);
+
+      updateUI();
+      await saveAudioToDB(current); // Persist final result
+      setStatus('Processed', 900);
+    } catch (err) {
+      console.error('applybend err', err);
+      setStatus('Error', 1200);
+    }
+  }, 24);
+}
+
+/* ======= Modal Logic ======= */
+let currentModal = { controls: {}, callback: null };
+function setupModal() {
+  modalCancel.onclick = hideModal;
+  modalOverlay.onclick = (e) => { if(e.target === modalOverlay) hideModal(); };
+  modalCommit.onclick = () => {
+    if (currentModal.callback) {
+      const values = {};
+      for (const key in currentModal.controls) {
+        const id = `modal-control-${key}`;
+        const input = document.getElementById(id);
+        if (input) values[key] = parseFloat(input.value);
+      }
+      currentModal.callback(values);
+    }
+    hideModal();
+  };
+  modalRandom.onclick = () => {
+     for (const key in currentModal.controls) {
+        const control = currentModal.controls[key];
+        const id = `modal-control-${key}`;
+        const input = document.getElementById(id);
+        const valueDisplay = document.getElementById(`${id}-value`);
+        if (input) {
+          const min = parseFloat(control.min), max = parseFloat(control.max), step = parseFloat(control.step) || 1;
+          const range = (max - min) / step;
+          const randomVal = min + Math.floor(Math.random() * (range + 1)) * step;
+          input.value = randomVal;
+          if (valueDisplay) valueDisplay.textContent = randomVal.toFixed(step < 1 ? 2 : 0);
+        }
+      }
+  };
+}
+function showModal(config) {
+  if (!current) { setStatus('Load a file first', 800); return; }
+  currentModal = config;
+  modalTitle.textContent = config.title;
+  modalContent.innerHTML = '';
+  for (const key in config.controls) {
+    const control = config.controls[key];
+    const id = `modal-control-${key}`;
+    const value = control.defaultValue;
+    const controlWrapper = document.createElement('div');
+    controlWrapper.className = 'modal-control';
+    const labelHTML = `<div class="control-label">${control.label}<span class="value-display" id="${id}-value">${value}</span></div>`;
+    const inputHTML = `<input type="range" id="${id}" min="${control.min}" max="${control.max}" step="${control.step || 1}" value="${value}">`;
+    controlWrapper.innerHTML = labelHTML + inputHTML;
+    modalContent.appendChild(controlWrapper);
+    const input = document.getElementById(id);
+    const valueDisplay = document.getElementById(`${id}-value`);
+    input.oninput = () => { valueDisplay.textContent = parseFloat(input.value).toFixed(control.step < 1 ? 2 : 0); };
+  }
+  modalOverlay.classList.add('show');
+}
+function hideModal() { modalOverlay.classList.remove('show'); }
+
+/* ======= Databend operations ======= */
+bitcrushBtn.onclick = () => showModal({
+  title: 'Bitcrush',
+  controls: { bits: { label: 'Bit Depth', min: 1, max: 16, step: 1, defaultValue: 8 } },
+  callback: (opts) => applybend((region, ctx) => {
+    const out = new Float32Array(region.length);
+    const step = Math.pow(0.5, opts.bits - 1);
+    for (let i = 0; i < region.length; i++) {
+        out[i] = step * Math.floor(region[i] / step + 0.5);
+    }
+    return out;
+  }, { label: 'BitCrushing…' })
+});
+foldBtn.onclick = () => showModal({
+  title: 'Wavefolder',
+  controls: {
+    gain: { label: 'Gain', min: 1, max: 50, step: 1, defaultValue: 10 },
+    folds: { label: 'Folds', min: 1, max: 20, step: 1, defaultValue: 5 }
+  },
+  callback: (opts) => applybend((region, ctx) => {
+    const out = new Float32Array(region.length);
+    for(let i=0; i<region.length; i++) {
+      let v = region[i] * opts.gain;
+      for(let f=0; f<opts.folds; f++) { v = Math.abs(Math.abs(v) - 1.0); }
+      out[i] = (v * 2 - 1) / opts.gain;
+    }
+    return out;
+  }, { label: 'Folding…' })
+});
+shiftBtn.onclick = ()=> applybend((region, ctx)=> {
+  const shift = Math.floor(parseInt(intensityEl.value||50) / 10);
+  const dv = f32ToInt16Buffer(region);
+  for(let i=0;i<dv.byteLength;i+=2){
+    let v = dv.getInt16(i,true);
+    dv.setInt16(i, Math.max(-0x8000, Math.min(0x7FFF, v << shift)), true);
+  }
+  return int16BufferToF32(dv.buffer);
+}, {label:'Shifting…'});
+invertBtn.onclick = ()=> applybend((region, ctx)=> {
+  const chance = parseInt(intensityEl.value||50) / 100;
+  const dv = f32ToInt16Buffer(region);
+  const arr = new Uint8Array(dv.buffer);
+  for(let i=0;i<arr.length;i++){ if(Math.random() < chance) arr[i] = (~arr[i]) & 0xFF; }
+  return int16BufferToF32(dv.buffer);
+}, {label:'Inverting…'});
+randomBtn.onclick = ()=> applybend((region, ctx)=> {
+  const chance = parseInt(intensityEl.value||50) / 100;
+  const dv = f32ToInt16Buffer(region);
+  for(let i=0;i<dv.byteLength;i++){ if(Math.random() < chance) dv.setUint8(i, Math.floor(Math.random()*256)); }
+  return int16BufferToF32(dv.buffer);
+}, {label:'Randomizing…'});
+corruptBtn.onclick = ()=> applybend((region, ctx)=> {
+  const numCorrupt = Math.floor((region.length * 2 / 100) * parseInt(intensityEl.value||50));
+  const dv = f32ToInt16Buffer(region);
+  for(let i=0;i<numCorrupt;i++){ dv.setUint8(Math.floor(Math.random()*dv.byteLength), Math.floor(Math.random()*256)); }
+  return int16BufferToF32(dv.buffer);
+}, {label:'Corrupting…'});
+
+/* ======= Glitch ops ======= */
+granularBtn.onclick = ()=> {
+  const chunk = Math.max(4, parseInt(chunkSizeEl.value)||512);
+  applybend((region, ctx) => {
+    const out = new Float32Array(region.length);
+    const chunks = Math.floor(region.length / chunk);
+    for(let i=0;i<region.length;i++){
+      const gIdx = Math.floor(Math.random()*chunks)*chunk;
+      out[i] = region[Math.min(gIdx + (i%chunk), region.length-1)];
+    }
+    return out;
+  }, {label:'Granularizing…'});
+};
+stutterBtn.onclick = ()=> {
+  const chunk = Math.max(4, parseInt(chunkSizeEl.value)||512);
+  applybend((region, ctx) => {
+    const out = new Float32Array(region.length);
+    for(let i=0;i<region.length;i++){
+      const chunkStart = Math.floor(i/chunk) * chunk;
+      out[i] = region[Math.min(chunkStart, region.length-1)];
+    }
+    return out;
+  }, {label:'Stuttering…'});
+};
+reverseBtn.onclick = ()=> applybend((region, ctx) => {
+  const r = region.slice(); r.reverse(); return r;
+}, {label:'Reversing…'});
+scrambleBtn.onclick = ()=> applybend((region, ctx) => {
+  const chunk = Math.max(4, parseInt(chunkSizeEl.value)||512);
+  const out = region.slice();
+  for(let i=0;i<out.length;i+=chunk){
+    const section = out.slice(i, Math.min(i+chunk, out.length));
+    for(let j=section.length-1;j>0;j--){ const k = Math.floor(Math.random()*(j+1)); [section[j], section[k]] = [section[k], section[j]]; }
+    out.set(section, i);
+  }
+  return out;
+}, {label:'Scrambling…'});
+
+/* ======= Obscure processors ======= */
+ringBtn.onclick = () => showModal({
+  title: 'Ring Modulator',
+  controls: {
+    freq: { label: 'Frequency (Hz)', min: 20, max: 5000, step: 1, defaultValue: 440 },
+    modDepth: { label: 'Mod Depth', min: 0, max: 1, step: 0.01, defaultValue: 0.5 },
+    modRate: { label: 'Mod Rate (Hz)', min: 0.1, max: 20, step: 0.1, defaultValue: 2.0 }
+  },
+  callback: (opts) => applybend((region, ctx) => {
+    const out = new Float32Array(region.length);
+    for(let i=0; i<region.length; i++) {
+      const t = i / ctx.sr;
+      const mod = Math.sin(2 * Math.PI * opts.modRate * t) * opts.modDepth;
+      const carrierFreq = opts.freq * (1 + mod * 0.5);
+      out[i] = region[i] * Math.sin(2 * Math.PI * carrierFreq * t);
+    }
+    return out;
+  }, { label: 'Ring Modulating…' })
+});
+warpBtn.onclick = () => showModal({
+  title: 'Bit Warp',
+  controls: {
+    warp: { label: 'Warp Amount', min: 1, max: 20, step: 0.1, defaultValue: 10 },
+    mix: { label: 'Mix', min: 0, max: 1, step: 0.01, defaultValue: 1.0 }
+  },
+  callback: (opts) => applybend((region, ctx) => {
+    const out = new Float32Array(region.length);
+    for(let i=0; i<region.length; i++) {
+      const x = region[i];
+      const s = Math.sign(x) * (1 - Math.exp(-Math.abs(x) * opts.warp));
+      const warped = Math.tanh(s * (1 + (opts.warp/10)));
+      out[i] = (x * (1-opts.mix)) + (warped * opts.mix);
+    }
+    return out;
+  }, { label: 'Bit Warping…' })
+});
+smearBtn.onclick = ()=> showModal({
+  title: 'Spectral Smear',
+  controls: {
+    windowSize: { label: 'Window Size', min: 256, max: 4096, step: 128, defaultValue: 1024 },
+    jitter: { label: 'Jitter Amount', min: 0, max: 1, step: 0.01, defaultValue: 0.5 },
+    mix: { label: 'Mix', min: 0, max: 1, step: 0.01, defaultValue: 0.7 }
+  },
+  callback: (opts) => applybend((region, ctx) => {
+    const len = region.length, windowSize = opts.windowSize, hop = Math.floor(windowSize / 2);
+    const out = new Float32Array(len), win = new Float32Array(windowSize);
+    for(let i=0;i<windowSize;i++) win[i] = 0.5 * (1 - Math.cos(2*Math.PI*i/(windowSize-1)));
+    const tmpAccum = new Float32Array(len), tmpCounts = new Float32Array(len);
+    for(let pos=0; pos < len; pos += hop){
+      const buf = new Float32Array(windowSize);
+      for(let i=0;i<windowSize;i++){ buf[i] = region[Math.min(len-1, pos + i)] * win[i]; }
+      const bands = 8, bandSize = Math.floor(windowSize / bands), bandBuf = new Float32Array(windowSize);
+      for(let b=0;b<bands;b++){
+        const start = b * bandSize, end = Math.min(windowSize, start + bandSize);
+        const jitterAmount = Math.floor((Math.random()-0.5) * opts.jitter * bandSize);
+        for(let k=start;k<end;k++){
+          const target = k + jitterAmount;
+          if(target>=0 && target<windowSize) bandBuf[target] += buf[k] * 0.9;
+        }
+      }
+      for(let i=0;i<windowSize;i++){
+        const idx = Math.min(len-1, pos + i);
+        tmpAccum[idx] += bandBuf[i] * win[i];
+        tmpCounts[idx] += win[i] * win[i];
+      }
+    }
+    for(let i=0;i<len;i++){ out[i] = (tmpCounts[i] > 1e-6) ? tmpAccum[i] / tmpCounts[i] : region[i]; }
+    for(let i=0;i<len;i++) out[i] = out[i]*opts.mix + region[i]*(1-opts.mix);
+    return out;
+  }, {label:'Spectral Smearing…'})
+});
+chebyBtn.onclick = () => showModal({
+  title: 'Chebyshev Waveshaper',
+  controls: {
+    order: { label: 'Order', min: 2, max: 32, step: 1, defaultValue: 8 },
+    mix: { label: 'Mix', min: 0, max: 1, step: 0.01, defaultValue: 0.5 }
+  },
+  callback: (opts) => applybend((region, ctx) => {
+    const out = new Float32Array(region.length);
+    for (let i = 0; i < region.length; i++) {
+      const x = region[i]; let T_prev = 1, T_curr = x;
+      for (let k = 1; k < opts.order; k++) { let T_next = 2 * x * T_curr - T_prev; T_prev = T_curr; T_curr = T_next; }
+      out[i] = (x * (1 - opts.mix)) + (T_curr * opts.mix);
+    }
+    return out;
+  }, {label:'Chebyshev Warping…'})
+});
+combBtn.onclick = () => showModal({
+  title: 'Feedback Comb Filter',
+  controls: {
+    freq: { label: 'Frequency (Hz)', min: 30, max: 4000, step: 1, defaultValue: 150 },
+    feedback: { label: 'Feedback', min: 0.1, max: 0.99, step: 0.01, defaultValue: 0.85 },
+    mix: { label: 'Mix', min: 0, max: 1, step: 0.01, defaultValue: 0.5 }
+  },
+  callback: (opts) => applybend((region, ctx) => {
+    const delaySamples = Math.floor(ctx.sr / opts.freq);
+    const out = new Float32Array(region.length);
+    for (let i = 0; i < region.length; i++) {
+      const delayedSample = out[i - delaySamples] || 0;
+      const processed = region[i] + opts.feedback * delayedSample;
+      out[i] = (region[i] * (1 - opts.mix)) + (processed * opts.mix);
+    }
+    return out;
+  }, {label:'Adding Feedback…'})
+});
+
+/* ======= Playback ======= */
+function stopPlayback(){
+  if(playSource){ try{playSource.stop();}catch(e){} try{playSource.disconnect();}catch(e){} playSource=null; }
+  playing = false;
+  playBtn.textContent = 'Play';
+  setStatus('Stopped',600);
+}
+async function startPlayback(at=0){
+  stopPlaybackSilent();
+  if(!current) return setStatus('No file',800);
+  if(audioCtx.state==='suspended') await audioCtx.resume();
+  const buf = audioCtx.createBuffer(1, current.length, audioCtx.sampleRate);
+  buf.getChannelData(0).set(current);
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  src.connect(audioCtx.destination);
+  if(loopEnd > loopStart && loopEnd - loopStart > 0.02){
+    src.loop = true;
+    src.loopStart = loopStart;
+    src.loopEnd = loopEnd;
+    playLoopActive = true;
+    src.start(0, at >= loopEnd ? loopStart : at);
+  } else {
+    src.loop = false;
+    playLoopActive = false;
+    src.start(0, at);
+  }
+  playSource = src;
+  playing = true;
+  playStartTime = audioCtx.currentTime;
+  playOffset = at;
+  playBtn.textContent = 'Playing...';
+  src.onended = () => { if (src === playSource && !playLoopActive) { playing = false; playBtn.textContent = 'Play'; setStatus('Playback ended', 800); } };
+}
+playBtn.onclick = async () => { if(playing){ stopPlayback(); return; } await startPlayback(lastPlayheadPos || 0); };
+stopBtn.onclick = stopPlayback;
+
+/* ======= Overlay interaction ======= */
+let isDragging=false, dragStartX=0, dragCurrentX=0, pointerDown=false, isDraggingLoopEdge=false, draggingEdge=null;
+let lastPlayheadPos = 0;
+function setupOverlayInteraction(){
+  overlay.addEventListener('pointerdown', (ev) => {
+    if(!current) return;
+    overlay.setPointerCapture(ev.pointerId);
+    pointerDown = true;
+    const rect = overlay.getBoundingClientRect();
+    const x = (ev.clientX - rect.left);
+    dragStartX = x; dragCurrentX = x; isDragging = true;
+    const [sx, ex] = loopPixels(); const edgeTolerance = 12; // Wider for touch
+    if(sx && Math.abs(x - sx) < edgeTolerance){ isDraggingLoopEdge = true; draggingEdge='start'; }
+    else if(ex && Math.abs(x - ex) < edgeTolerance){ isDraggingLoopEdge = true; draggingEdge='end'; }
+    else isDraggingLoopEdge = false;
+  });
+  overlay.addEventListener('pointermove', (ev) => {
+    const rect = overlay.getBoundingClientRect();
+    const x = Math.max(0, Math.min(rect.width, ev.clientX - rect.left));
+    if(!pointerDown){ lastPlayheadPos = xToTime(x); drawOverlay(); return; }
+    dragCurrentX = x;
+    if(isDragging){
+      if(isDraggingLoopEdge){
+        const t = xToTime(x);
+        if(draggingEdge==='start'){ loopStart = Math.max(0, Math.min(loopEnd - 0.02, t)); }
+        else { loopEnd = Math.min(durationSeconds(), Math.max(loopStart + 0.02, t)); }
+      }
+      drawOverlay();
+    }
+  });
+  overlay.addEventListener('pointerup', (ev) => {
+    if(!pointerDown) return;
+    pointerDown = false;
+    overlay.releasePointerCapture(ev.pointerId);
+    const rect = overlay.getBoundingClientRect();
+    const x = Math.max(0, Math.min(rect.width, ev.clientX - rect.left));
+    if(isDraggingLoopEdge){
+      isDraggingLoopEdge=false; draggingEdge=null;
+      if(loopEnd - loopStart > 0.02) startPlayback(loopStart);
+    } else {
+      const a = dragStartX, b = dragCurrentX;
+      if(Math.abs(b - a) < 6){ // Tap
+        const t = xToTime(x);
+        lastPlayheadPos = t;
+        startPlayback(t);
+      } else { // Drag selection
+        const t1 = xToTime(a), t2 = xToTime(b);
+        loopStart = Math.min(t1,t2); 
+        loopEnd = Math.max(t1,t2);
+        if(loopEnd - loopStart < 0.02) loopEnd = Math.min(durationSeconds(), loopStart + 0.02);
+        startPlayback(loopStart);
+      }
+    }
+    isDragging = false; 
+    drawOverlay();
+  });
+  overlay.addEventListener('dblclick', ()=>{ loopStart = 0; loopEnd = 0; drawOverlay(); });
+  overlay.addEventListener('pointercancel', ()=>{ pointerDown=false; isDragging=false; isDraggingLoopEdge=false; drawOverlay(); });
+}
+function xToTime(x){ const rect = overlay.getBoundingClientRect(); return Math.max(0, Math.min(1, x / (rect.width||1))) * durationSeconds(); }
+function timeToX(time){ const rect = overlay.getBoundingClientRect(); return (time / Math.max(1e-4, durationSeconds())) * (rect.width||1); }
+function durationSeconds(){ return current ? (current.length / audioCtx.sampleRate) : 0; }
+function loopPixels(){ if(!current || loopEnd<=loopStart) return [null,null]; return [ timeToX(loopStart), timeToX(loopEnd) ]; }
+
+/* ======= Overlay & Waveform drawing ======= */
+function drawOverlay(){
+  const w = overlay.width / devicePixelRatio, h = overlay.height / devicePixelRatio;
+  octx.clearRect(0,0,w,h);
+  if(loopEnd > loopStart && current){
+    const sx = timeToX(loopStart), ex = timeToX(loopEnd);
+    const width = Math.max(2, ex - sx);
+    octx.save();
+    octx.fillStyle = hexToRGBA(accent,0.06); octx.fillRect(sx, 0, width, h);
+    octx.lineWidth = 2; octx.strokeStyle = accent; octx.shadowColor = accent; octx.shadowBlur = 12;
+    octx.strokeRect(sx+1, 1, Math.max(1,width-2), h-2);
+    octx.restore();
+  }
+  if(isDragging && !isDraggingLoopEdge && pointerDown){
+    const sx = Math.min(dragStartX,dragCurrentX), ex = Math.max(dragStartX,dragCurrentX);
+    octx.save();
+    octx.fillStyle = hexToRGBA(accent,0.05); octx.fillRect(sx, 0, Math.max(1,ex-sx), h);
+    octx.lineWidth = 1.6; octx.strokeStyle = accent; octx.setLineDash([6,6]);
+    octx.strokeRect(sx+1, 1, Math.max(1,ex-sx-2), h-2);
+    octx.restore();
+  }
+  let playPos = lastPlayheadPos;
+  if (playing) {
+    const elapsed = audioCtx.currentTime - playStartTime;
+    let posSec = playOffset + elapsed;
+    if (playLoopActive && loopEnd > loopStart) { posSec = loopStart + ((posSec - loopStart) % (loopEnd-loopStart)); }
+    else { posSec = posSec % Math.max(1e-4, durationSeconds()); }
+    playPos = posSec; lastPlayheadPos = posSec;
+  }
+  if(current){
+    const x = timeToX(playPos);
+    octx.save();
+    octx.strokeStyle = '#fff'; octx.lineWidth = 1; octx.globalAlpha = 0.95;
+    octx.beginPath(); octx.moveTo(x, 0); octx.lineTo(x, h); octx.stroke();
+    octx.restore();
+  }
+}
+function hexToRGBA(hex, a=1){
+  const h = hex.replace('#',''), r = parseInt(h.substring(0,2),16), g = parseInt(h.substring(2,4),16), b = parseInt(h.substring(4,6),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+function drawWaveform(){
+  const w = canvas.width / devicePixelRatio, h = canvas.height / devicePixelRatio;
+  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle = '#0a0a0a'; ctx.fillRect(0,0,w,h);
+  if(!current) return;
+  ctx.strokeStyle = accent; ctx.lineWidth = 2;
+  const step = Math.max(2, Math.floor(current.length / w));
+  for(let x=0; x<w; x++){
+    const i = Math.floor((x * current.length) / w);
+    let min = 1, max = -1;
+    for(let j=0;j<step && i+j<current.length;j++){ const v = current[i+j]; if(v < min) min = v; if(v > max) max = v; }
+    const y1 = ((max + 1)/2) * h, y2 = ((min + 1)/2) * h;
+    ctx.fillStyle = accent; ctx.fillRect(x, y1, 1, Math.max(1, y2 - y1));
+  }
+}
+let lastDrawTime = 0;
+function drawLoop(ts){
+  if(!lastDrawTime || ts - lastDrawTime > 16){ drawWaveform(); drawOverlay(); lastDrawTime = ts; }
+  requestAnimationFrame(drawLoop);
+}
+
+/* ======= Keyboard shortcuts ======= */
+document.addEventListener('keydown', async (e) => {
+  if (modalOverlay.classList.contains('show')) { if(e.key === 'Escape') hideModal(); if(e.key === 'Enter') modalCommit.click(); return; }
+  const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
+  const cmd = isMac ? e.metaKey : e.ctrlKey;
+  if(e.code === 'Space') { e.preventDefault(); playBtn.click(); return; }
+  if (cmd && e.key.toLowerCase() === 'z') { e.preventDefault(); undoBtn.click(); return; }
+  if (cmd && e.key.toLowerCase() === 'y') { e.preventDefault(); redoBtn.click(); return; }
+  if (cmd && e.key.toLowerCase() === 's') { e.preventDefault(); exportBtn.click(); return; }
+});
+
+/* ======= Export ======= */
+function writeWAV(float32Array, sr){
+  const wavBuffer = floatTo16(float32Array);
+  const buffer = new ArrayBuffer(44 + wavBuffer.byteLength);
+  const view = new DataView(buffer);
+  const writeString = (o, s) => { for(let i=0;i<s.length;i++) view.setUint8(o+i, s.charCodeAt(i)); };
+  writeString(0, 'RIFF'); view.setUint32(4, 36 + wavBuffer.byteLength, true); writeString(8, 'WAVE');
+  writeString(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, sr, true); view.setUint32(28, sr * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  writeString(36, 'data'); view.setUint32(40, wavBuffer.byteLength, true);
+  new Uint8Array(buffer, 44).set(new Uint8Array(wavBuffer));
+  return new Blob([view], {type:'audio/wav'});
+}
+function floatTo16(arr){
+    const buf = new ArrayBuffer(arr.length*2);
+    const dv = new DataView(buf);
+    for(let i=0,o=0;i<arr.length;i++,o+=2){
+        let s = Math.max(-1,Math.min(1,arr[i]));
+        dv.setInt16(o, s<0? s*0x8000 : s*0x7FFF, true);
+    }
+    return buf;
+}
+exportBtn.onclick = async () => {
+  if(!current) return setStatus('Load a file first',800);
+  glitchProgressStart('Exporting…', 600);
+  setTimeout(() => {
+    try {
+      const wav = writeWAV(current, audioCtx.sampleRate);
+      const url = URL.createObjectURL(wav);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'databend_export.wav';
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+      setStatus('Exported',1000);
+    } catch(e){ console.error(e); setStatus('Export failed',1200); }
+  }, 250);
+};
+
+/* ======= UI update ======= */
+function updateUI(){
+  if(!current){ durationEl.textContent='0.00s'; fileInfoEl.textContent='No file loaded'; return; }
+  const dur = durationSeconds().toFixed(2);
+  durationEl.textContent = dur + 's';
+  fileInfoEl.textContent = `${(current.length/1000).toFixed(0)}k samples`;
+}
+
+/* initial render */
+updateUI();
+</script>
+</body>
+</html>```
